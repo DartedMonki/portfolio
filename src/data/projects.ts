@@ -329,13 +329,6 @@ export const projects: Project[] = [
       { src: '/images/pulse-ai-4.png', size: [1897, 915], alt: 'Pulse AI Ad Accounts' },
       { src: '/images/pulse-ai-5.png', size: [1897, 915], alt: 'Pulse AI Ad Account Details' },
     ],
-    links: [
-      {
-        href: 'https://pulse.technovasolusi.id/',
-        text: 'Website',
-        type: 'website',
-      },
-    ],
   },
   {
     title: 'Pura Pura Bike',
@@ -390,13 +383,6 @@ export const projects: Project[] = [
       { src: '/images/rsms-3.png', size: [1897, 913], alt: 'RSMS Dashboard 2' },
       { src: '/images/rsms-4.png', size: [1896, 912], alt: 'RSMS Revenue Summary 1' },
       { src: '/images/rsms-5.png', size: [1896, 913], alt: 'RSMS Revenue Summary 2' },
-    ],
-    links: [
-      {
-        href: 'https://rsms.technovasolusi.id/',
-        text: 'Website',
-        type: 'website',
-      },
     ],
   },
   {

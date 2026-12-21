@@ -30,12 +30,20 @@ const obfuscateClientChunks = () => {
     advertisement: false,
   };
 
+  // Keep minified vendor chunks small. Apply the same selection to hashing and transformation.
+  /** @param {{fileName: string, moduleIds: string[]}} chunk */
+  const isAppChunk = ({ fileName, moduleIds }) =>
+    fileName.startsWith('_astro/') &&
+    fileName.endsWith('.js') &&
+    (!moduleIds?.length ||
+      moduleIds.some((id) => !id.includes('/node_modules/') && id.includes('/src/')));
+
   /** @type {import('vite').Plugin} */
   const plugin = {
     name: 'portfolio-client-obfuscator',
     apply: 'build',
     augmentChunkHash(chunk) {
-      if (!chunk.fileName.startsWith('_astro/') || !chunk.fileName.endsWith('.js')) return;
+      if (!isAppChunk(chunk)) return;
       return JSON.stringify({
         package: obfuscatorPackage.name,
         version: obfuscatorPackage.version,
@@ -46,8 +54,7 @@ const obfuscateClientChunks = () => {
     async generateBundle(_options, bundle) {
       const { default: obfuscator } = await import('javascript-obfuscator');
       for (const entry of Object.values(bundle)) {
-        if (entry.type !== 'chunk' || !entry.fileName.startsWith('_astro/')) continue;
-        if (!entry.fileName.endsWith('.js')) continue;
+        if (entry.type !== 'chunk' || !isAppChunk(entry)) continue;
 
         // Seed final minified code for repeatable builds; isolate generated names per chunk.
         const digest = createHash('sha256')
@@ -72,6 +79,7 @@ const obfuscateClientChunks = () => {
 export default defineConfig({
   output: 'static',
   compressHTML: true,
+  build: { inlineStylesheets: 'always' },
   logger: process.env.VERCEL ? logHandlers.json() : logHandlers.node(),
   adapter: vercel(),
   integrations: [react()],
@@ -118,5 +126,18 @@ export default defineConfig({
   },
   vite: {
     plugins: [tailwindcss(), obfuscateClientChunks()],
+    build: {
+      rolldownOptions: {
+        output: {
+          codeSplitting: {
+            groups: [
+              { name: 'react', test: /node_modules\/react\//, priority: 1 },
+              { name: 'three', test: /node_modules\/three\// },
+              { name: 'swiper', test: /node_modules\/swiper\// },
+            ],
+          },
+        },
+      },
+    },
   },
 });

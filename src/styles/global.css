@@ -1,5 +1,5 @@
 @import 'tailwindcss';
-@import '@fontsource/didact-gothic';
+@import '@fontsource/didact-gothic/latin-400.css';
 
 html {
   font-family: 'Didact Gothic', sans-serif;

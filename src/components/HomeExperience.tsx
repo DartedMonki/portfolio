@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react';
 import { Settings } from 'lucide-react';
 
-import { AVATAR_URL, GITHUB_URL, LINKEDIN_URL } from '../data/constants';
+import { AVATAR_PATH, DISPLAY_NAME, GITHUB_URL, LINKEDIN_URL } from '../data/constants';
 import { locales } from '../data/locales';
 import type { Locale } from '../data/locales';
 import { CONTACT_TURNSTILE_ACTION } from '../lib/contactSecurity';
@@ -13,6 +13,7 @@ import ScrollToTop from './ScrollToTop';
 import Toast from './Toast';
 import type { ToastState } from './Toast';
 
+const heroName = DISPLAY_NAME.toLowerCase();
 const TerrainBackground = lazy(() => import('./TerrainBackground'));
 const TURNSTILE_SCRIPT_ID = 'cloudflare-turnstile-script';
 const TURNSTILE_SCRIPT_URL =
@@ -128,7 +129,7 @@ const TerrainFallback = ({ label }: { label: string }) => (
 const HomeExperience = ({ children, locale }: HomeExperienceProps) => {
   const copy = locales[locale];
   const [isTerrainLoaded, setIsTerrainLoaded] = useState(false);
-  const [loadingProgress, setLoadingProgress] = useState(0);
+  const heroRef = useRef<HTMLElement>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [openAboutDialog, setOpenAboutDialog] = useState(false);
   const [openHintDialog, setOpenHintDialog] = useState(false);
@@ -282,23 +283,6 @@ const HomeExperience = ({ children, locale }: HomeExperienceProps) => {
   }, []);
 
   useEffect(() => {
-    if (isTerrainLoaded) {
-      setLoadingProgress(100);
-      return undefined;
-    }
-
-    const progressInterval = globalThis.setInterval(() => {
-      setLoadingProgress((previousValue) => {
-        const remaining = 90 - previousValue;
-        const increment = Math.max(0.5, remaining * 0.1);
-        return Math.min(previousValue + increment, 90);
-      });
-    }, 100);
-
-    return () => globalThis.clearInterval(progressInterval);
-  }, [isTerrainLoaded]);
-
-  useEffect(() => {
     const handleMouseMove = (event: MouseEvent) => {
       const element = typedTextRef.current;
       if (!element) return;
@@ -376,15 +360,6 @@ const HomeExperience = ({ children, locale }: HomeExperienceProps) => {
 
   return (
     <>
-      {isTerrainLoaded ? null : (
-        <progress
-          className="fixed top-0 left-0 z-9999 h-1 w-full appearance-none bg-transparent [&::-moz-progress-bar]:bg-[#304FFE] [&::-webkit-progress-bar]:bg-transparent [&::-webkit-progress-value]:bg-[#304FFE]"
-          aria-label={copy.terrain.loading}
-          value={loadingProgress}
-          max={100}
-        />
-      )}
-
       <a
         href="#portfolio-section"
         className="absolute -top-14 left-0 z-1000 bg-[#304FFE] px-4 py-2 text-white no-underline focus:top-0"
@@ -416,6 +391,7 @@ const HomeExperience = ({ children, locale }: HomeExperienceProps) => {
 
       <Suspense fallback={<TerrainFallback label={copy.terrain.loadingBackground} />}>
         <TerrainBackground
+          heroRef={heroRef}
           onLoad={() => setIsTerrainLoaded(true)}
           settingsOpen={settingsOpen}
           onSettingsOpenChange={setSettingsOpen}
@@ -437,7 +413,17 @@ const HomeExperience = ({ children, locale }: HomeExperienceProps) => {
           {typedWord.length > 0 ? `${copy.home.you}${typedWord}` : ''}
         </div>
 
-        <section className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden">
+        <section
+          ref={heroRef}
+          className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden py-28"
+        >
+          {isTerrainLoaded ? null : (
+            <progress
+              className="absolute top-0 left-0 z-9999 h-1 w-full accent-[#304FFE]"
+              aria-label={copy.terrain.loading}
+            />
+          )}
+
           <div
             className="pointer-events-none absolute top-4 right-4 z-20 flex items-center rounded bg-black/50 px-2 py-1 text-sm font-medium text-white"
             data-nosnippet
@@ -450,7 +436,7 @@ const HomeExperience = ({ children, locale }: HomeExperienceProps) => {
             type="button"
             aria-label={copy.terrain.openSettingsLabel}
             aria-expanded={settingsOpen}
-            aria-controls="terrain-settings-panel"
+            aria-controls={settingsOpen ? 'terrain-settings-panel' : undefined}
             id="terrain-settings-button"
             onClick={() => setSettingsOpen(true)}
           >
@@ -459,11 +445,11 @@ const HomeExperience = ({ children, locale }: HomeExperienceProps) => {
 
           <p className="sr-only">{copy.terrain.pageDescription}</p>
 
-          <div className="group relative z-10 flex flex-col items-center">
+          <div className="relative z-10 flex flex-col items-center px-5 text-center [text-shadow:0_1px_4px_black,0_0_12px_black]">
             <button
-              className="relative overflow-hidden rounded-full p-0"
+              className="group relative overflow-hidden rounded-full p-0"
               type="button"
-              aria-label={copy.home.aboutLabel}
+              aria-label={`${copy.about.avatar} — ${copy.home.aboutLabel}`}
               aria-haspopup="dialog"
               aria-expanded={openAboutDialog}
               onClick={showAboutDialog}
@@ -472,25 +458,25 @@ const HomeExperience = ({ children, locale }: HomeExperienceProps) => {
                 {copy.about.avatar}
               </span>
               <img
-                src={AVATAR_URL}
+                src={AVATAR_PATH}
                 width="200"
                 height="200"
-                alt="Afriyadi Y. R."
+                alt={heroName}
                 loading="eager"
                 decoding="async"
                 fetchPriority="high"
               />
             </button>
-            <h1 className="mt-4 mb-2 text-[2rem] font-medium tracking-[0.5px] text-white sm:text-4xl">
+            <h1 className="mt-4 mb-2 text-3xl font-medium tracking-[0.5px] text-balance text-white sm:text-4xl">
               <button
                 className="rounded bg-transparent p-0 text-inherit transition hover:text-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
                 type="button"
-                aria-label={copy.home.aboutLabel}
+                aria-label={`${heroName} — ${copy.home.aboutLabel}`}
                 aria-haspopup="dialog"
                 aria-expanded={openAboutDialog}
                 onClick={showAboutDialog}
               >
-                {copy.home.displayName}
+                {heroName}
               </button>
             </h1>
           </div>
@@ -507,11 +493,7 @@ const HomeExperience = ({ children, locale }: HomeExperienceProps) => {
         </div>
       </main>
       <Footer locale={locale} onSubmitMessage={submitTypedMessage} />
-      <div
-        ref={turnstileContainerRef}
-        className="fixed right-4 bottom-4 z-1000"
-        aria-label="Message verification"
-      />
+      <div ref={turnstileContainerRef} className="fixed right-4 bottom-4 z-1000" />
       <Toast toast={toast} onDismiss={() => setToast(null)} />
     </>
   );

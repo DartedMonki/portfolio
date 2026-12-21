@@ -1,7 +1,7 @@
 export const SITE_URL = 'https://www.dartedmonki.com';
 export const GITHUB_URL = 'https://github.com/DartedMonki';
 export const LINKEDIN_URL = 'https://www.linkedin.com/in/daniafriyadi/';
-export const AVATAR_URL = 'https://avatars.githubusercontent.com/u/12370632?v=4';
+export const AVATAR_PATH = '/images/afriyadi-yanuar-rahmadani.jpg';
 
 export const PERSON_NAME = 'Afriyadi Yanuar Rahmadani';
 export const DISPLAY_NAME = 'Afriyadi Y. R.';
@@ -24,8 +24,8 @@ export const PERSON_EXPERTISE = [
 
 export const SEO_TITLE = `${DISPLAY_NAME} - ${PERSON_ROLE}`;
 export const SEO_DESCRIPTIONS = {
-  en: 'Software engineer with experience in React.js, Next.js, Vue.js, Spring, Go, Laravel, Flutter, React Native, and more. View my projects and get in touch.',
-  id: 'Software engineer dengan pengalaman di React.js, Next.js, Vue.js, Spring, Go, Laravel, Flutter, React Native, dan lainnya. Lihat proyek saya dan hubungi saya.',
+  en: 'Explore web and mobile projects by Afriyadi Yanuar Rahmadani, a software engineer on the ShopeePay team. See work in React, Next.js, Flutter and Go.',
+  id: 'Lihat portofolio Afriyadi Yanuar Rahmadani, software engineer di tim ShopeePay. Jelajahi proyek web dan aplikasi mobile dengan React, Next.js, Flutter, dan Go.',
 } as const;
 
 export const SEO_DEFAULTS = {
@@ -35,7 +35,7 @@ export const SEO_DEFAULTS = {
   themeColor: '#556cd6',
   openGraphType: 'website',
   siteName: `${PERSON_NAME} Portfolio`,
-  twitterCard: 'summary_large_image',
+  twitterCard: 'summary',
 } as const;
 
 export const SEO_PAGES = {
