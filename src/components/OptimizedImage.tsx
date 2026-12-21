@@ -16,6 +16,7 @@ export default function OptimizedImage({ src, alt, sizes }: ProjectImage & { siz
         className="block h-full w-full object-contain"
         src={src}
         alt={alt}
+        fetchPriority="low"
         loading="lazy"
         decoding="async"
       />

@@ -6,6 +6,7 @@ import { extname, isAbsolute, join, relative, resolve } from 'node:path';
 import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
+import { AVATAR_PATH, PERSON_NAME, SEO_PAGES, SITE_URL } from '../src/data/constants.ts';
 import { locales } from '../src/data/locales.ts';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -18,6 +19,7 @@ const contentTypes = {
   '.json': 'application/json',
   '.svg': 'image/svg+xml',
   '.webp': 'image/webp',
+  '.avif': 'image/avif',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
   '.ico': 'image/x-icon',
@@ -48,6 +50,24 @@ after(async () => {
   await browser?.close();
   if (screenshots) console.log(`Browser screenshots: ${screenshots}`);
 });
+
+async function checkStaticFallback(page) {
+  await page.addInitScript(() => {
+    const getContext = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (type, ...options) {
+      if (type === 'webgl2') return null;
+      return getContext.call(this, type, ...options);
+    };
+  });
+  await page.reload();
+  await page
+    .getByText('3D terrain disabled because WebGL is unavailable')
+    .waitFor({ state: 'attached' });
+  await page.locator('progress').waitFor({ state: 'detached' });
+  assert.equal(await page.locator('canvas').count(), 0);
+  await page.locator('h1 button').click();
+  await page.locator('#about-dialog[open]').waitFor();
+}
 
 for (const viewport of [
   { name: 'desktop', width: 1440, height: 900 },
@@ -99,13 +119,6 @@ for (const viewport of [
               });
               return;
             }
-            if (url.hostname === 'avatars.githubusercontent.com') {
-              await route.fulfill({
-                contentType: 'image/png',
-                body: await readFile(join(outputRoot, 'images/android-chrome-192x192.png')),
-              });
-              return;
-            }
             if (url.origin !== origin) {
               errors.push(`Unexpected external request: ${url.origin}`);
               await route.abort();
@@ -152,7 +165,37 @@ for (const viewport of [
           await canvas.waitFor({ timeout: 30_000 });
           await page.waitForTimeout(1200);
           assert.equal(await page.locator('html').getAttribute('lang'), language);
-          assert.ok((await page.locator('h1').innerText()).length > 0);
+          assert.equal(await page.locator('h1').textContent(), 'afriyadi y. r.');
+          assert.equal(await page.title(), 'Afriyadi Y. R. - Software Engineer');
+          assert.equal(
+            await page.locator('meta[name="description"]').getAttribute('content'),
+            SEO_PAGES[language].description,
+          );
+          const canonical = new URL(path, SITE_URL).href;
+          assert.equal(await page.locator('link[rel="canonical"]').getAttribute('href'), canonical);
+          const { '@graph': graph } = JSON.parse(
+            await page.locator('script[type="application/ld+json"]').textContent(),
+          );
+          const profile = graph.find((item) => item['@type'] === 'ProfilePage');
+          const person = graph.find((item) => item['@id'] === profile.mainEntity['@id']);
+          const alternates = await page
+            .locator('link[rel="alternate"]')
+            .evaluateAll((links) =>
+              Object.fromEntries(links.map((link) => [link.hreflang, link.href])),
+            );
+          assert.deepEqual(alternates, {
+            en: `${SITE_URL}/`,
+            id: `${SITE_URL}/id/`,
+            'x-default': `${SITE_URL}/`,
+          });
+          assert.equal(profile.url, canonical);
+          assert.equal(profile.inLanguage, language);
+          assert.equal(person.name, PERSON_NAME);
+          assert.equal(person.image, new URL(AVATAR_PATH, SITE_URL).href);
+          assert.equal(
+            await page.locator('img[fetchpriority="high"]').getAttribute('src'),
+            AVATAR_PATH,
+          );
           assert.equal(
             await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
             true,
@@ -235,6 +278,8 @@ for (const viewport of [
                 .map((image) => image.src),
             );
           assert.deepEqual(brokenImages, []);
+          assert.deepEqual(await page.evaluate(() => globalThis.__portfolioCspViolations), []);
+          await checkStaticFallback(page);
           assert.deepEqual(await page.evaluate(() => globalThis.__portfolioCspViolations), []);
           assert.deepEqual(errors, []);
           assert.deepEqual(consoleErrors, [

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { type RefObject, useCallback, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 
 import type { LocaleCopy } from '../data/locales';
@@ -38,6 +38,7 @@ interface QualityPreset {
 }
 
 interface TerrainBackgroundProps {
+  heroRef: RefObject<HTMLElement | null>;
   onLoad?: () => void;
   settingsOpen?: boolean;
   onSettingsOpenChange?: (open: boolean) => void;
@@ -141,7 +142,6 @@ const getErrorMessage = (error: unknown) => {
 class TerrainNoiseGenerator {
   private readonly gradientVectors: number[][];
   private readonly permutationTable: number[];
-  public readonly noiseCache: Map<string, number>;
 
   constructor() {
     this.gradientVectors = [
@@ -161,7 +161,6 @@ class TerrainNoiseGenerator {
 
     const basePermutation = globalThis.crypto.getRandomValues(new Uint8Array(256));
     this.permutationTable = [...basePermutation, ...basePermutation];
-    this.noiseCache = new Map();
   }
 
   private calculateGradientDot(gradientIndex: number[], x: number, y: number): number {
@@ -169,10 +168,6 @@ class TerrainNoiseGenerator {
   }
 
   generateNoise(x: number, y: number): number {
-    const cacheKey = `${Math.round(x * 1000)},${Math.round(y * 1000)}`;
-    const cachedNoise = this.noiseCache.get(cacheKey);
-    if (cachedNoise !== undefined) return cachedNoise;
-
     const skewFactor = 0.5 * (Math.sqrt(3) - 1);
     const unskewFactor = (3 - Math.sqrt(3)) / 6;
     const skew = (x + y) * skewFactor;
@@ -204,14 +199,12 @@ class TerrainNoiseGenerator {
             this.calculateGradientDot(this.gradientVectors[gradientIndex], cornerX, cornerY);
     };
 
-    const noise =
+    return (
       70 *
       (calculateCornerContribution(relativeX, relativeY, gradientIndices[0]) +
         calculateCornerContribution(x1, y1, gradientIndices[1]) +
-        calculateCornerContribution(x2, y2, gradientIndices[2]));
-
-    this.noiseCache.set(cacheKey, noise);
-    return noise;
+        calculateCornerContribution(x2, y2, gradientIndices[2]))
+    );
   }
 
   generateTerrainNoise(
@@ -221,10 +214,6 @@ class TerrainNoiseGenerator {
     persistence = 0.5,
     lacunarity = 2,
   ): number {
-    const cacheKey = `${Math.round(x * 1000)},${Math.round(y * 1000)}_${octaves}_${persistence}_${lacunarity}`;
-    const cachedTerrain = this.noiseCache.get(cacheKey);
-    if (cachedTerrain !== undefined) return cachedTerrain;
-
     let total = 0;
     let frequency = 1;
     let amplitude = 1;
@@ -237,13 +226,7 @@ class TerrainNoiseGenerator {
       frequency *= lacunarity;
     }
 
-    const result = total / maxValue;
-    this.noiseCache.set(cacheKey, result);
-    return result;
-  }
-
-  clearCache(): void {
-    this.noiseCache.clear();
+    return total / maxValue;
   }
 }
 
@@ -313,6 +296,7 @@ const RangeSetting = ({
 );
 
 const TerrainBackground = ({
+  heroRef,
   copy,
   onLoad,
   onSettingsOpenChange,
@@ -570,7 +554,8 @@ const TerrainBackground = ({
   }, [savePreferences]);
 
   useEffect(() => {
-    if (!containerRef.current || !preferencesLoaded) return undefined;
+    const hero = heroRef.current;
+    if (!hero || !containerRef.current || !preferencesLoaded) return undefined;
 
     if (prefersReducedMotion) {
       setIsInitialized(true);
@@ -593,11 +578,16 @@ const TerrainBackground = ({
     let renderer: THREE.WebGLRenderer;
 
     try {
-      renderer = new THREE.WebGLRenderer({
+      // Obtain the context once so unsupported browsers can use the static fallback
+      // before Three.js attaches its context creation error handler.
+      const canvas = document.createElement('canvas');
+      const context = canvas.getContext('webgl2', {
         antialias: terrainConfig.antialias,
         alpha: true,
         powerPreference: 'low-power',
       });
+      if (!context) throw new Error('WebGL 2 is unavailable');
+      renderer = new THREE.WebGLRenderer({ canvas, context });
     } catch (error) {
       setIsInitialized(true);
       setRenderUnavailableMessage(
@@ -797,8 +787,7 @@ const TerrainBackground = ({
       for (let x = terrainChunkBounds.minX; x <= terrainChunkBounds.maxX; x += 1) {
         for (let z = terrainChunkBounds.minZ; z <= terrainChunkBounds.maxZ; z += 1) {
           const chunkKey = getChunkKey(x, z);
-          const isQueued = chunkGenerationQueue.current.some(([cx, cz]) => cx === x && cz === z);
-          if (!terrainChunks.has(chunkKey) && !isQueued && !pendingChunks.has(chunkKey)) {
+          if (!terrainChunks.has(chunkKey) && !pendingChunks.has(chunkKey)) {
             chunkGenerationQueue.current.push([x, z]);
             pendingChunks.add(chunkKey);
           }
@@ -823,10 +812,6 @@ const TerrainBackground = ({
           chunk.geometry.dispose();
         }
       });
-
-      if (generatedChunks % 10 === 0 && noiseGenerator.noiseCache.size > 5000) {
-        noiseGenerator.clearCache();
-      }
     };
 
     const createStarMaterial = (texturePath: string): THREE.PointsMaterial => {
@@ -985,11 +970,25 @@ const TerrainBackground = ({
       animationFrameRef.current = globalThis.requestAnimationFrame(animate);
     };
 
-    animate();
+    // The fixed canvas is completely covered once the hero scrolls out of view.
+    const pause = () => {
+      if (animationFrameRef.current === null) return;
+      globalThis.cancelAnimationFrame(animationFrameRef.current);
+      animationFrameRef.current = null;
+    };
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) {
+        pause();
+      } else if (animationFrameRef.current === null) {
+        animationFrameRef.current = globalThis.requestAnimationFrame(animate);
+      }
+    });
+    observer.observe(hero);
 
     return () => {
+      observer.disconnect();
+      pause();
       globalThis.removeEventListener('resize', handleResize);
-      if (animationFrameRef.current) globalThis.cancelAnimationFrame(animationFrameRef.current);
       renderer.domElement.remove();
 
       terrainChunks.forEach((chunk) => {
@@ -1012,13 +1011,12 @@ const TerrainBackground = ({
       sharedGeometryCache.clear();
       textureCache.forEach((texture) => texture.dispose());
       textureCache.clear();
-      noiseGenerator.clearCache();
       renderer.dispose();
       rendererRef.current = null;
       sceneRef.current = null;
     };
     // Restart-only scene creation keeps expensive renderer work under explicit user control.
-  }, [prefersReducedMotion, preferencesLoaded, restartKey]);
+  }, [heroRef, prefersReducedMotion, preferencesLoaded, restartKey]);
 
   useEffect(() => {
     if (!sceneRef.current || !terrainMaterialRef.current) return;

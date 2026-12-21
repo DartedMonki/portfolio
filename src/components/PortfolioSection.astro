@@ -27,7 +27,7 @@ const projects = getPortfolioProjects(locale);
     return (
       <section
         class:list={[
-          'flex min-h-screen max-w-[100vw] flex-col justify-center overflow-x-hidden',
+          'flex min-h-screen [content-visibility:auto] [contain-intrinsic-block-size:auto_100vh] max-w-[100vw] flex-col justify-center overflow-x-hidden',
           isDark ? 'bg-black' : 'bg-white',
         ]}
         aria-labelledby={titleId}
@@ -61,7 +61,7 @@ const projects = getPortfolioProjects(locale);
           style={{ '--gallery-width': `${desktopWidth}px` }}
         >
           <ProjectCarousel
-            client:visible={{ rootMargin: '240px' }}
+            client:visible={{ rootMargin: '100px' }}
             title={title}
             images={images}
             coverSize={coverSize}
@@ -86,7 +86,7 @@ const projects = getPortfolioProjects(locale);
                 <BlackBorderButtonLink
                   href={link.href}
                   invert={isDark}
-                  aria-label={`Visit ${title} ${link.text}`}
+                  aria-label={`${link.text} — ${title}`}
                 >
                   {link.type === 'github' && (
                     <svg

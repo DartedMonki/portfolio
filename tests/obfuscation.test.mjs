@@ -25,6 +25,25 @@ test('client chunk hashes include the obfuscator identity, version, options and 
   assert.equal(plugin.augmentChunkHash({ fileName: '_astro/style.css' }), undefined);
 });
 
+test('vendor-only chunks keep their minified output and mixed chunks protect app code', async () => {
+  const vendor = {
+    type: 'chunk',
+    fileName: '_astro/three.js',
+    moduleIds: ['/app/node_modules/three/src/Three.js'],
+    code: 'globalThis.result = 1;',
+  };
+  const mixed = {
+    ...vendor,
+    fileName: '_astro/app.js',
+    moduleIds: [...vendor.moduleIds, '/app/src/Home.tsx'],
+  };
+  assert.equal(plugin.augmentChunkHash(vendor), undefined);
+  assert.ok(plugin.augmentChunkHash(mixed));
+  await plugin.generateBundle({}, { vendor, mixed });
+  assert.equal(vendor.code, 'globalThis.result = 1;');
+  assert.notEqual(mixed.code, vendor.code);
+});
+
 test('Vite 8 nested loop labels retain their behavior after client obfuscation', async () => {
   const source = `
     function verifyLabels() {
